@@ -14,9 +14,6 @@ app.secret_key = "mini-x-secret"
 
 DATA_FILE = "posts.json"
 
-
-import re
-
 bad_words = [
     "씨발", "시발", "ㅅㅂ", "ㅆㅂ", "시바", "씨바",
     "병신", "ㅂㅅ",
@@ -49,7 +46,6 @@ def has_bad_word(text):
             return True
 
     return False
-
 
 
 def load_posts():
@@ -101,7 +97,7 @@ def home():
             save_posts(posts)
         return redirect("/")
 
-    html = """
+    page = """
 <!DOCTYPE html>
 <html>
 <head>
@@ -136,15 +132,19 @@ img {max-width:100%;margin-top:5px;border-radius:10px}
 """
 
     for p in posts:
-        html += f"""
+        safe_user = html.escape(p['user'])
+        safe_text = html.escape(p['text'])
+
+        page += f"""
 <div class="post">
-<div class="user">{p['user']}</div>
-<div>{p['text']}</div>
+<div class="user">{safe_user}</div>
+<div>{safe_text}</div>
 """
         if p.get("image"):
-            html += f'<img src="/static/uploads/{p["image"]}">'
+            # 파일명은 secure_filename으로 이미 안전하게 처리됨
+            page += f'<img src="/static/uploads/{html.escape(p["image"])}">'
 
-        html += f"""
+        page += f"""
 <form action="/like/{p['id']}" method="post" style="display:inline">
 <button class="like">❤️ {p['likes']}</button>
 </form>
@@ -156,22 +156,24 @@ img {max-width:100%;margin-top:5px;border-radius:10px}
 """
 
         if p["user"] == session["user"]:
-            html += f"""
+            page += f"""
 <form action="/delete/{p['id']}" method="post" style="display:inline">
 <button class="delete">🗑️</button>
 </form>
 """
 
         for c in p["comments"]:
-            html += f"""
+            safe_c_user = html.escape(c['user'])
+            safe_c_text = html.escape(c['text'])
+            page += f"""
 <div class="comment-box">
-<b>{c['user']}</b>: {c['text']}
+<b>{safe_c_user}</b>: {safe_c_text}
 </div>
 """
-        html += "</div>"
+        page += "</div>"
 
-    html += "</div></body></html>"
-    return html
+    page += "</div></body></html>"
+    return page
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -346,13 +348,13 @@ def show_notifications():
         return redirect("/login")
     user = session["user"]
     user_notifications = notifications.get(user, [])
-    html = "<h2>🔔 알림</h2><ul>"
+    page = "<h2>🔔 알림</h2><ul>"
     for n in user_notifications:
-        html += f"<li>{n}</li>"
-    html += "</ul><a href='/'>← 홈</a>"
+        page += f"<li>{html.escape(n)}</li>"
+    page += "</ul><a href='/'>← 홈</a>"
     # 확인 후 알림 제거
     notifications[user] = []
-    return html
+    return page
 
 # 기존 like와 comment 처리 시 알림 추가
 @app.route("/like/<pid>", methods=["POST"])
@@ -397,10 +399,6 @@ def comment(pid):
     return redirect("/")
 
 
-
-
-
-
 @app.route("/status/<int:code>")
 def status_test(code):
     messages = {
@@ -417,5 +415,3 @@ def status_test(code):
 
     msg = messages.get(code, "🤔 알 수 없는 상태코드 실험")
     return msg, code
-
-
